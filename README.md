@@ -24,6 +24,8 @@
 
 如果你是想跑微服务全流程，需依次启动 `pay-service`、`order-service`、`ticket-service`、`user-service` 以及 `gateway-service` 等服务。
 
+#前端启动
+yarn serve
 ```
 .
 ├── aggregation-service  || -- # 聚合服务
@@ -32,4 +34,76 @@
 ├── pay-service  || -- # 支付服务
 ├── ticket-service  || -- # 购票服务
 └── user-service  || -- # 用户服务
+```
+
+```
+ticket-service/
+├── TicketServiceApplication.java          ← 启动类
+├── controller/                            ← 4个对外API控制器
+│   ├── TicketController.java              ← 核心：查票/购票/取消/退款/支付查询
+│   ├── TempSeatController.java            ← 临时座位管理
+│   ├── RegionStationController.java       ← 地区车站查询
+│   └── TrainStationController.java        ← 列车车站查询
+├── service/                               ← 业务逻辑层
+│   ├── TicketService.java                 ← 车票服务接口
+│   ├── SeatService.java                   ← 座位服务接口（锁座/解锁/余票）
+│   ├── CarriageService.java               ← 车厢服务
+│   ├── RegionStationService.java          ← 地区车站服务
+│   ├── TrainStationService.java           ← 列车车站服务
+│   ├── impl/                              ← 5个实现类
+│   │   └── TicketServiceImpl.java         ← ⭐核心实现 (690行)
+│   ├── cache/
+│   │   └── SeatMarginCacheLoader.java     ← 座位余量缓存加载
+│   └── handler/ticket/                    ← 购票处理链（策略模式+责任链）
+│       ├── base/                          ← 8个基础抽象类（模板方法模式）
+│       │   ├── AbstractTrainPurchaseTicketTemplate.java
+│       │   ├── BitMapCheckSeat.java / BitMapCheckSeatStatusFactory.java
+│       │   └── TrainBusiness/First/SecondCheckSeat.java
+│       ├── filter/                        ← 过滤器责任链
+│       │   ├── query/    (4个：参数校验、数据校验等)
+│       │   ├── purchase/ (5个：参数必填、库存检查、重复购买等)
+│       │   └── refund/   (2个)
+│       ├── select/                        ← 座位选择策略
+│       │   ├── TrainSeatTypeSelector.java ← 按列车类型选择购票Handler
+│       │   └── SeatSelection.java         ← 邻座/同车厢选座算法
+│       ├── tokenbucket/                   ← 令牌桶限流
+│       │   └── TicketAvailabilityTokenBucket.java
+│       └── TrainBusiness/First/SecondClassPurchaseTicketHandler.java ← 3个座位等级购票Handler
+├── dao/                                   ← 数据访问层
+│   ├── entity/ (9个DO实体)
+│   │   ├── TrainDO / TrainStationDO / TrainStationRelationDO
+│   │   ├── TrainStationPriceDO / SeatDO / CarriageDO
+│   │   ├── TicketDO / StationDO / RegionDO
+│   └── mapper/ (9个Mapper接口)
+├── dto/                                   ← 数据传输对象
+│   ├── domain/ (9个)  req/ (6个)  resp/ (7个)
+├── remote/                                ← 远程调用（Feign）
+│   ├── TicketOrderRemoteService.java      ← → order-service
+│   ├── PayRemoteService.java              ← → pay-service
+│   ├── UserRemoteService.java             ← → user-service
+│   └── dto/ (8个远程调用DTO)
+├── mq/                                    ← RocketMQ 消息
+│   ├── consumer/
+│   │   ├── PayResultCallbackTicketConsumer.java    ← 支付回调→改座位状态
+│   │   ├── DelayCloseOrderConsumer.java           ← 延迟关闭订单
+│   │   └── CanalCommonSyncBinlogConsumer.java     ← Canal binlog同步
+│   └── event/ (3个事件类)
+├── job/                                   ← XXL-JOB 定时任务
+│   ├── TrainStationDetailJobHandler.java  ← 站点详情缓存初始化(@Deprecated)
+│   ├── TrainStationJobHandler.java        ← 列车车站数据预热
+│   ├── RegionTrainStationJobHandler.java  ← 地区-列车-车站映射预热
+│   ├── TrainStationRemainingTicketJobHandler.java ← 余票数据预热
+│   └── base/ (公共模板)
+├── canal/                                 ← Canal 数据变更监听
+│   ├── OrderCloseCacheAndTokenUpdateHandler.java  ← 订单关闭→回滚余票+令牌
+│   └── TicketAvailabilityCacheUpdateHandler.java  ← 余票缓存更新
+├── toolkit/                               ← 7个工具类
+│   ├── SeatNumberUtil / ChooseSeatUtil / StationCalculateUtil
+│   ├── DateUtil / TimeStringComparator / ...
+├── common/
+│   ├── enums/ (10个枚举：座位类型、车票状态、车辆类型等)
+│   └── constant/ (3个常量类)
+└── config/
+    └── Hippo4jThreadPoolConfiguration.java ← 动态线程池配置
+
 ```
